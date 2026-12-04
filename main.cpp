@@ -4,16 +4,12 @@
 // =============================================================================
 // BACnet Profile Example - B-ACC (Access Control Controller) - C++
 //
-// BLOCKED EXAMPLE (stack #2150, #2044). This example implements as much of the
-// BACnet "B-ACC" (Access Control Controller) device profile as the CAS BACnet
-// Stack's CUSTOMER-FACING API supports today - which does not include the
-// Profile Function itself: the authorization data properties (#2150) and
-// ACCESS_EVENT notifications (#2044) are not on the customer interface at the
-// Stack Pin (6.x @ 64b2cfac5), and this file makes no grant/deny decision. See
-// README.md and TODO.md. It is seeded from B-LSC (Life Safety Controller) WITH THE
-// LIFE-SAFETY OBJECTS/CALLBACKS REMOVED ENTIRELY (not left as dead code -
-// see the "removed, not disabled" note below) and the access family added in
-// their place.
+// BLOCKED EXAMPLE. This example implements as much of the BACnet "B-ACC"
+// (Access Control Controller) device profile as the CAS BACnet Stack supports
+// today. That does not include what a B-ACC is for: the stack cannot yet serve
+// the properties that hold the authorization data (stack #2150), and has no
+// customer-facing way to generate an ACCESS_EVENT notification (stack #2044).
+// This file makes no grant/deny decision. See README.md and TODO.md.
 //
 // A B-ACC (ANSI/ASHRAE 135-2024, Annex L.6.2; BIBBs from the Annex L.6 table)
 // must support:
@@ -32,75 +28,32 @@
 //     AE-AC-B                - generate ACCESS_EVENT notifications (K.2.32) - NOT
 //                              claimed, stack #2044,
 //     AE-ACK-B, AE-INFO-B    - accept AcknowledgeAlarm, answer GetEventInformation,
-//     SCHED-I-B              - Schedule internal,
-//     DM-DDB-A,B, DM-DOB-B, DM-DCC-B, DM-TS-B or DM-UTC-B, DM-RD-B.
-//
-// This file also has an Event Log ("Beige"), but AE-EL-I-B (K.2.21) is a B-AACC
-// BIBB, not a B-ACC one, and nothing is ever logged in it (no event notification
-// is generated - see AE-AC-B above). Backup and Restore (DM-BR-B) is also beyond
-// the B-ACC table:
-//
-//     DM-BR-B                - Backup and Restore,
+//     SCHED-I-B              - Scheduling - Internal,
 //     DM-DDB-A,B, DM-DOB-B   - Who-Is/I-Am (answer + initiate), Who-Has/I-Have,
 //     DM-DCC-B               - DeviceCommunicationControl,
 //     DM-TS-B / DM-UTC-B     - TimeSynchronization / UTCTimeSynchronization,
-//     DM-RD-B                - ReinitializeDevice (also drives DM-BR-B's backup/
-//                              restore state transitions - see ReinitializeDevice()).
+//     DM-RD-B                - ReinitializeDevice.
 //
-// WHY THE LIFE-SAFETY CODE IS GONE, NOT DISABLED: B-LSC's own file header
-// documents a CRITICAL, wire-verified stack defect - BACnetStack_AddObject
-// never populates the internal BACnetStackLifeSafetyPoint/Zone engine object,
-// so a Life Safety Point/Zone built that way cannot serve almost any property
-// (https://github.com/chipkin/cas-bacnet-stack/issues/2036). This profile does
-// not need Life Safety Point/Zone objects at all (they are not part of Annex
-// L.6.2), so every line of that object type, its Get/Set callback branches, its
-// LifeSafetyOperation responder, and its intrinsic ChangeOfLifeSafety/fault
-// algorithm setup was deleted rather than kept as unreachable dead code that
-// could carry the same class of bug forward into a profile that does not
-// exercise it. grep for "LifeSafety" or "LIFE_SAFETY" in this file: zero hits.
+// Beyond the profile, this example also has Backup and Restore (DM-BR-B, which
+// ReinitializeDevice drives - see ReinitializeDevice()) and an Event Log. Both
+// are B-AACC BIBBs, not B-ACC ones; the Event Log logs nothing, because no
+// event notification is generated.
 //
-// SAME QUESTION ASKED OF THE ACCESS FAMILY, ANSWERED HONESTLY (verified against
-// source/CASBACnetStackDLL.h and source/BACnetDBDevice.cpp at the pin, not
-// assumed): Access Credential/Point/Rights/Zone each DO have an internal,
-// richer engine in BACnetDBDevice (BACnetDBDevice::AddAccessCredentialObject,
-// AddAccessPointObject, AddAccessRightsObject, AddAccessZoneObject, and the
-// SetAccessXxx/EvaluateAccessRights/AccessZoneEnter family) - but NONE of those
-// are exported through CASBACnetStackDLL.h (grepped: zero DllExport hits for
-// any of them). So, like Access Door in B-ACDC (this series' canonical F-ACCESS
-// copy source) and Credential Data Input in B-ACCR, every access object in
-// THIS file is built the generic way every other object in this series is -
-// BACnetStack_AddObject() plus this file's own Get/Set callbacks holding the
-// object's state - not the stack's internal access engine. This is the SAME
-// engineering pattern as B-ACDC/B-ACCR (already released, already proven on
-// the wire), so it is not a new risk this file introduces.
+// HOW THE ACCESS OBJECTS ARE BUILT: the customer API has no access-control
+// engine to configure (no "add an Access Credential" call), so every access
+// object here is built the same generic way as every other object in this
+// series: BACnetStack_AddObject() plus this file's own Get/Set callbacks holding
+// the object's state.
 //
-// A SEPARATE, GENUINELY NEW GAP FOUND WHILE BUILDING THIS EXAMPLE: the intrinsic
-// algorithm this profile's AE-AC-B BIBB implies -
-// BACnetStack_SetIntrinsicAccessEventAlgorithm / BACnetStack_SetAccessEventContext
-// - does NOT exist on the customer surface at this pin. CASBACnetStackDLL.h
-// itself says why, right where the exports used to be (paraphrased - the
-// comment names the internal-only header and function-name prefix this
-// series forbids referencing directly, per Global constraint "customer-facing
-// interface only"): moved to the stack's test-tool-only interface per a past
-// PR review, because ACCESS_EVENT is exercised from BTL testing, not exposed
-// as a customer-facing host API.
-// There is also no generic "send this event notification" export on the
-// customer surface (only the automatic intrinsic-algorithm path can generate
-// one) - see §0.2 of the series runbook. So a true ACCESS_EVENT-typed
-// notification cannot be produced by an application built on this stack today.
-// See TODO.md #1 (the filed stack issue) for the full trace.
+// NO ACCESS EVENT IS GENERATED. Access Point 1 ("Copper") carries the real
+// Access_Event property (cl. 12.31), served by this file like any other
+// enumerated property and writable so a client can set it. The access-event
+// algorithm is not on the customer API, and the stack refuses the generic
+// change-of-state algorithm on an Access Point, so no notification of any kind
+// is produced. AE-AC-B is not claimed. See TODO.md #1.
 //
-// WHAT THIS FILE DOES INSTEAD: NOTHING THAT GENERATES AN EVENT. Access Point 1
-// ("Copper") carries the real Access_Event property (cl. 12.31), served by this
-// file like any other enumerated property and writable so a client can set it.
-// A generic change-of-state algorithm on it was tried as a substitute and the
-// stack rejects it for an Access Point ("intrinsic algorithm changeOfState is
-// not supported by objectType=[33]" - see the note in main() where Copper's
-// alarms are enabled), so no notification of any kind is produced. AE-AC-B is
-// not claimed.
-//
-// The device keeps the three read-only B-SS sensor objects and the Network
-// Port, and adds the access family:
+// The device keeps the three read-only sensor objects and the Network Port,
+// and adds the access family:
 //
 //     Device 389009              "Chipkin Example B-ACC"     (instance configurable with --deviceID)
 //     Analog Input  1             "Bronze"      (REAL, degrees Celsius; read-only)
@@ -115,44 +68,36 @@
 //     Event Log 1                  "Beige"      (logs nothing: no notification is generated)
 //     Schedule 1 / Calendar 1      "Saffron" / "Cream"   (drives Cobalt's lock schedule - SCHED-I-B)
 //     File 1                       "Ivory"      (backup/restore payload carrier - DM-BR-B)
-//     Notification Class 1         "Crimson"    (routes Copper's Access_Event notification)
+//     Notification Class 1         "Crimson"    (would route Copper's access events)
 //     Network Port 1                "Vermilion" (the BACnet/IP port - required)
 //
-// Door command: Cobalt's Present_Value (a BACnetDoorValue) is commandable via
-// the same 16-slot Priority_Array pattern every commandable object in this
-// series uses (see B-ACDC's file header for the mechanism). Copper's
+// Door command: Cobalt's Present_Value (a BACnetDoorValue) is commandable: a
+// 16-slot Priority_Array, as for every commandable object. Copper's
 // Authorization_Mode is WRITABLE (a management station can write `denyAll` /
 // `authorize`), but it is only stored: nothing in this file makes an access
-// decision for it to gate. (This file's earlier versions called these two
-// writes DS-ACUC-B and DS-ACSC-B. Those BIBBs are "Access Control User
-// Configuration" and "Access Control Site Configuration", K.1.34 / K.1.36:
-// reading and writing ALL the standard properties of the access objects,
-// which stack #2150 prevents.)
+// decision for it to gate.
 //
 // DS-COV-B: Analog Input 1 (Bronze) and Credential Data Input 1 (Flax)'s
-// Update_Time (NOT Present_Value - see B-ACCR's file header for exactly why
-// AuthenticationFactor-typed objects subscribe on Update_Time) are
-// COV-subscribable.
+// Update_Time are COV-subscribable. A Credential Data Input subscribes on
+// Update_Time, not Present_Value: a badge read that repeats the same value
+// still changes Update_Time.
 //
 // SCHED-I-B: Saffron writes Cobalt's Present_Value (BACnetDoorValue, datatype
 // code 9 = Enumerated) at a low priority whenever a Weekly_Schedule or
 // Exception_Schedule entry is active; Schedule_Default applies the rest of
 // the time - the natural "unlock the lobby door on weekday mornings" shape for
-// an access controller, unlike B-AAC's generic setpoint demo.
+// an access controller. Its exception refers to Calendar 1 ("Cream"), which the
+// stack holds: every date in Cream's Date_List keeps the door locked.
 //
 // DM-BR-B: File 1 (Ivory, stream access) is the backup/restore payload
 // carrier. BACnetStack_SetBackupAndRestoreEnabled plus all four
 // Prepare/Complete Backup/Restore callbacks are registered; ReinitializeDevice
 // accepts the five backup/restore states (startBackup/endBackup/startRestore/
-// endRestore/abortRestore, values 2-6) instead of rejecting them the way
-// B-LSC's copy of this callback does - see ReinitializeDevice() below.
+// endRestore/abortRestore, values 2-6) - see ReinitializeDevice() below.
 //
 // Interactive keys (handled by the shared helper): h = help, q = quit, up/down
-// = nudge Analog Input 1 by +/-1.1. This example follows B-LSC's own
-// convention (documented in its file header) of using WriteProperty rather
-// than claiming a new interactive key to drive a demo - here, WriteProperty
-// to Copper's Access_Event simulates a credential read. Command line:
-// --port <n>, --deviceID <n>.
+// = nudge Analog Input 1 by +/-1.1. A WriteProperty to Copper's Access_Event
+// stands in for a credential read. Command line: --port <n>, --deviceID <n>.
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
@@ -179,14 +124,13 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the device's identity, its objects and their values
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet Access Control Controller (B-ACC) Example - C++";
 static const char* APP_VERSION = "1.1.1";
 
 // The device instance. BACnet requires this to be configurable, so it defaults
-// to 389009 (docs/colour-table.md) and can be overridden on the command line
-// with --deviceID.
+// to 389009 and can be overridden on the command line with --deviceID.
 static uint32_t g_deviceInstance = 389009;
 
 // ---- Device identity: CHANGE ALL OF THIS BEFORE YOU SHIP --------------------
@@ -198,6 +142,8 @@ static uint32_t g_deviceInstance = 389009;
 //
 // This block is the ship checklist. Every constant below has a note saying what
 // to change it to; nothing here is safe to leave at its example value.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 // -----------------------------------------------------------------------------
 
 // Your BACnet Vendor Identifier. 389 = Chipkin Automation Systems; change this
@@ -218,15 +164,17 @@ static const uint32_t VENDOR_IDENTIFIER = 389;
 static const char* DEVICE_NAME = "Chipkin Example B-ACC";
 
 // The Device object's Description. Change it to what YOUR device actually is;
-// this string describes this tutorial and its BIBB list, which is only correct
-// for this exact example. Keep it under 255 characters: the stack holds at most
-// STACK_OPTION_MAX_CHARACTER_STRING_SIZE - 1 (255) octets from a callback and
-// refuses a longer value, so the property would read as "".
-static const char* DEVICE_DESCRIPTION =
+// this string describes this tutorial and the BIBBs it demonstrates.
+// Keep it to 255 octets (UTF-8 bytes) or fewer: the stack refuses a character
+// string over 255 octets from a callback, and a ReadProperty of it gets an
+// Error (value-out-of-range). The static_assert below checks it at compile time.
+static const char DEVICE_DESCRIPTION[] =
     "Chipkin CAS BACnet Stack example - B-ACC (Access Control Controller). "
     "Blocked Example: no access control (stack #2150, #2044). "
     "DS-RP/RPM/WP/WPM-B, DS-COV-B, AE-ACK-B, AE-INFO-B, SCHED-I-B, "
     "DM-BR-B, DM-DCC-B, DM-RD-B, time sync.";
+static_assert(sizeof(DEVICE_DESCRIPTION) - 1 <= 255,
+              "DEVICE_DESCRIPTION is over 255 octets; the stack would refuse it");
 
 // Device identity strings (read by clients, and used to populate I-Am).
 //   VENDOR_NAME - your company name; it must match VENDOR_IDENTIFIER above.
@@ -244,10 +192,7 @@ static const char* DCC_PASSWORD = "";
 
 // Application_Software_Version (12) is just APP_VERSION - one source of
 // truth, so it can never drift from what --version/the startup banner
-// prints (it did drift: this used to be a separate hardcoded "1.0.0"
-// constant nobody updated across several patch releases - found via a real
-// device read, not code review, by someone actually testing the built
-// device's Device object properties).
+// prints.
 //
 // Firmware_Revision (44) is meant to name the underlying platform/stack,
 // not this example's own version - built at runtime from the CAS BACnet
@@ -267,7 +212,6 @@ static const uint32_t MULTI_STATE_INPUT_NUMBER_OF_STATES = 3;
 
 // The Network Port object.
 static const uint32_t NETWORK_PORT_INSTANCE = 1;       // "Vermilion"
-static const uint32_t MAX_APDU_LENGTH = 1476;
 
 static uint8_t g_ipAddress[4] = { 0, 0, 0, 0 };
 static uint8_t g_ipSubnetMask[4] = { 0, 0, 0, 0 };
@@ -278,10 +222,9 @@ static uint16_t g_bacnetIpUdpPort = 47808;
 static float g_analogInput1Value = 21.5f;
 
 // -----------------------------------------------------------------------------
-// Access-Control constants used only by this example (not in common/). Full
-// lists: submodules/cas-bacnet-stack/source/BACnetObjectType.h,
-// BACnetPropertyIdentifier.h, BACnetServicesSupported.h - every number here was
-// grepped against the pin, not remembered.
+// Access-Control constants used only by this example (not in common/). The
+// numbers are the BACnetObjectType, BACnetPropertyIdentifier and
+// BACnetServicesSupported values of ANSI/ASHRAE 135-2024 clause 21.
 // -----------------------------------------------------------------------------
 static const uint16_t OBJECT_TYPE_ACCESS_DOOR = 30;
 static const uint16_t OBJECT_TYPE_ACCESS_CREDENTIAL = 32;
@@ -404,8 +347,9 @@ static const uint8_t NC_PRIORITY_TO_OFFNORMAL = 100;
 static const uint8_t NC_PRIORITY_TO_FAULT = 50;
 static const uint8_t NC_PRIORITY_TO_NORMAL = 200;
 
-// Recipient addressing - see B-LSC's file header for the broadcast-vs-known-
-// client discussion this is copied from. This entry is the DEFAULT: Crimson's
+// Recipient addressing: the local subnet broadcast, so any client on the subnet
+// hears a notification; set RECIPIENT_USE_BROADCAST false and RECIPIENT_IP to
+// send to one known client instead. This entry is the DEFAULT: Crimson's
 // Recipient_List is also WRITABLE (see main()), so a management station can direct
 // the alarms to its own recipients at run time. Cl. 12.21: a READ-ONLY list would have
 // to be the single unconfirmed local-broadcast entry with Process Identifier 0. A
@@ -440,9 +384,10 @@ static uint8_t EffectivePriority(uint8_t priority) {
 }
 
 // -----------------------------------------------------------------------------
-// Cobalt (Access Door 1) - the commandable object. Same 16-slot Priority_Array
-// mechanism every commandable object in this series uses (see B-ACDC/B-LSC's
-// file headers for the full mechanism explanation) - not repeated here.
+// Cobalt (Access Door 1) - the commandable object. A WriteProperty of
+// Present_Value at a priority (1..16) sets that slot of the Priority_Array; a
+// write of NULL relinquishes it. The stack reports the highest-priority slot
+// that is set, or Relinquish_Default when none is, as the Present_Value.
 // -----------------------------------------------------------------------------
 static bool g_doorIsSet[16] = { false };
 static double g_doorValue[16] = { 0 };
@@ -518,9 +463,26 @@ static uint32_t g_rightsGlobalIdentifier = 0;
 static uint32_t g_zoneGlobalIdentifier = 0;
 
 // -----------------------------------------------------------------------------
-// 2. Property "get" callbacks - see B-LSC's file header ("ADDING AN OBJECT?
-// READ THIS FIRST") for the errorCode out-parameter contract and the pitfalls
-// of a half-added object; the same rules apply here and are not repeated.
+// 2. Property Get callbacks: answer a client's ReadProperty
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
+//
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else.
+//
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time). For any other
+// property it substitutes a default: Object_Name "Object <type>,<instance>",
+// Units no-units, otherwise a zero value. Required Device properties such as
+// Max_APDU_Length_Accepted are answered that way, so do not end a callback with
+// an error. The last argument, errorCode, is read only when you return false:
+// set it only where this device knows the read is wrong (here, only State_Text
+// with an index past the end).
+//
+// Adding an object? Most callbacks match on type AND instance, so a new instance
+// falls through them silently. TUTORIAL.md "Add a second Access Door" lists
+// every edit, and why the result must be read back and compared.
 // -----------------------------------------------------------------------------
 
 bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
@@ -711,19 +673,14 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
     // Flax (Credential Data Input 1) Supported_Formats is an ARRAY; its length
     // (array index 0) comes from here, its one element from
     // GetPropertyAuthenticationFactorFormat below. Without this the stack cannot
-    // size the array and a read of the whole property answers unknown-property
-    // (found by the discovery Wire Test at stack 6.x @ 64b2cfac5; B-ACCR serves
-    // it the same way).
+    // size the array and a read of the whole property answers unknown-property.
     if (objectType == OBJECT_TYPE_CREDENTIAL_DATA_INPUT && objectInstance == 1 &&
         propertyIdentifier == PROPERTY_IDENTIFIER_SUPPORTED_FORMATS && useArrayIndex && propertyArrayIndex == 0) {
         *value = 1;
         return true;
     }
+    // (The stack answers the Network Port's APDU_Length itself.)
     if (objectType == OBJECT_TYPE_NETWORK_PORT && objectInstance == NETWORK_PORT_INSTANCE) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -753,9 +710,8 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
                  (objectType == OBJECT_TYPE_ACCESS_RIGHTS) ? g_rightsGlobalIdentifier : g_zoneGlobalIdentifier;
         return true;
     }
-    // Ivory (File 1) - File_Size is REQUIRED with no stack default (property-
-    // profile-reference.md: "no default...value-not-initialized until a
-    // callback or WriteProperty supplies one").
+    // Ivory (File 1) - File_Size is REQUIRED with no stack default: it reads
+    // value-not-initialized until a callback supplies it.
     if (objectType == OBJECT_TYPE_FILE && objectInstance == FILE_INSTANCE &&
         propertyIdentifier == PROPERTY_IDENTIFIER_FILE_SIZE) {
         *value = g_fileDataLength;
@@ -794,16 +750,9 @@ bool GetPropertyBool(const uint32_t deviceInstance, const uint16_t objectType,
         *value = g_accessRightsEnabled;
         return true;
     }
-    // Cream (Calendar 1) - Present_Value (required, no stack default): true
-    // when today matches an entry in Date_List. Cream is a generic object
-    // with an empty Date_List (the stack's Calendar engine, on the customer
-    // API since issue #963 closed, is not used yet - see TODO.md #3), so
-    // this honestly always reports false rather than fabricating a match.
-    if (objectType == OBJECT_TYPE_CALENDAR && objectInstance == CALENDAR_INSTANCE &&
-        propertyIdentifier == PROPERTY_IDENTIFIER_PRESENT_VALUE) {
-        *value = false;
-        return true;
-    }
+    // Calendar 1 (Cream) Present_Value is NOT answered here: Cream is stack-held
+    // (BACnetStack_AddCalendarObject in main), so the stack derives it from the
+    // Date_List and the Device's Local_Date.
     // Ivory (File 1) - Archive (writable, DM-BR-B configuration-file marker)
     // and Read_Only are both REQUIRED with no stack default.
     if (objectType == OBJECT_TYPE_FILE && objectInstance == FILE_INSTANCE) {
@@ -965,13 +914,11 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
     return false;
 }
 
-// -----------------------------------------------------------------------------
-// 2a. Flax (Credential Data Input 1) - copied verbatim in shape from B-ACCR's
-// canonical CDI pattern (AuthenticationFactor + Supported_Formats + Update_Time).
-// See B-ACCR's file header for the full BACnetAuthenticationFactor/
-// AuthenticationFactorFormat explanation - not repeated here.
-// -----------------------------------------------------------------------------
-static uint32_t g_cdiUpdateTimeSeconds = 0; // seconds since start-up; seeded to "now" at start-up (see main())
+// --- Flax (Credential Data Input 1): its Supported_Formats and Update_Time ---
+// A Credential Data Input's Present_Value is a BACnetAuthenticationFactor (the
+// badge it last read); Supported_Formats lists the BACnetAuthenticationFactorFormat
+// values it can read; Update_Time is when Present_Value last changed.
+static uint32_t g_cdiUpdateTimeSeconds = 0; // time of day in seconds; seeded at start-up (see main())
 
 // Flax's Present_Value (AuthenticationFactor) itself is served by
 // GetPropertyOctetString above (see the comment there for why), not here -
@@ -1005,8 +952,7 @@ bool GetPropertyAuthenticationFactorFormat(const uint32_t deviceInstance, const 
 // Property_List because this device executes TimeSynchronization and
 // UTCTimeSynchronization (Table 12-13 footnotes 3 and 4), and its Schedule
 // engine reads them, so they have to be answered here: real wall-clock local
-// time. (Found by the discovery Wire Test at stack 6.x @ 64b2cfac5: both read
-// as read-access-denied before.)
+// time.
 //
 // The device's clock is the host's wall clock plus g_clockOffsetSeconds, the
 // correction the last TimeSynchronization or UTCTimeSynchronization applied
@@ -1109,7 +1055,11 @@ bool GetPropertyDate(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 2b. Property "set" callbacks
+// 3. Property Set callbacks: accept a client's WriteProperty (DS-WP-B)
+//
+// The stack calls these for a WriteProperty to a property this example made
+// writable (BACnetStack_SetPropertyWritable in main()). Return true to accept;
+// return false with *errorCode set to refuse the value.
 // -----------------------------------------------------------------------------
 
 bool SetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectType,
@@ -1234,12 +1184,38 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// Shared password check for DeviceCommunicationControl and ReinitializeDevice.
+// 4. DeviceCommunicationControl and ReinitializeDevice: password-checked device
+//    management (DM-DCC-B, DM-RD-B)
+//    https://bacnetstack.com/documentation/using-the-stack/device-communication-control/
+//    https://bacnetstack.com/documentation/using-the-stack/reinitialize-device/
+//
+// A management station sends DeviceCommunicationControl to tell a device to stop
+// or resume initiating messages - useful to quiet a noisy device during
+// commissioning - and ReinitializeDevice to restart it. The CAS BACnet Stack runs
+// the enable/disable state machine (and the optional re-enable timer) and the
+// restart exchange; these callbacks check the optional password and tell the
+// application what was asked.
+//
+// Return true to accept. On a false return, set *errorCode to the error you
+// mean, on every path. If you leave it unset, DeviceCommunicationControl answers
+// SECURITY / password-failure (the stack presets that code) and
+// ReinitializeDevice answers SERVICES / service-request-denied.
+// DeviceCommunicationControl sends optional-functionality-not-supported and
+// service-request-denied as SERVICES errors, and any other code as SECURITY /
+// password-failure.
 // -----------------------------------------------------------------------------
+
+// The password check both services share. A device with no configured password
+// (DCC_PASSWORD == "") accepts any request. The stack hands over the password
+// with its length; compare the length first, then the bytes - never strcmp a
+// BACnet CharacterString, which may legitimately contain a NUL. The byte loop
+// does not stop at the first wrong byte, but do not read it as a security
+// measure: the password crosses the wire in PLAINTEXT, so it is a guard against
+// accidents, not a security boundary. If you need real protection, use BACnet/SC.
 static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
     const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
     if (requiredLength == 0) {
-        return true;
+        return true; // no password required
     }
     if (password == NULL || passwordLength != requiredLength) {
         return false;
@@ -1275,18 +1251,18 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
     return true;
 }
 
-// -----------------------------------------------------------------------------
 // ReinitializeDevice (DM-RD-B) - ALSO the DM-BR-B backup/restore state machine
-// entry point. reinitializedState: 0=COLDSTART, 1=WARMSTART (unchanged from
-// B-LSC/B-AAC), 2=STARTBACKUP, 3=ENDBACKUP, 4=STARTRESTORE, 5=ENDRESTORE,
-// 6=ABORTRESTORE - these five are new in this file. The stack itself drives
-// the backup/restore sequence (calling the four Prepare/Complete callbacks
-// below and moving Backup_And_Restore_State) once this callback ACCEPTS the
-// request; accepting only means "password OK, proceed" - it does not do the
-// backup/restore work itself. B-LSC's copy of this function rejects 2-6 with
-// optional-functionality-not-supported because B-LSC does not implement
-// DM-BR-B; this file accepts them because this profile does.
-// -----------------------------------------------------------------------------
+// entry point. reinitializedState: 0=COLDSTART, 1=WARMSTART, 2=STARTBACKUP,
+// 3=ENDBACKUP, 4=STARTRESTORE, 5=ENDRESTORE, 6=ABORTRESTORE. The stack itself
+// drives the backup/restore sequence (calling the four Prepare/Complete
+// callbacks in section 7 and moving Backup_And_Restore_State) once this
+// callback ACCEPTS the request; accepting only means "password OK, proceed" -
+// it does not do the backup/restore work itself. A device without DM-BR-B
+// refuses 2-6 with optional-functionality-not-supported.
+//
+// COLDSTART / WARMSTART: never restart inside this callback - the SimpleACK
+// has not been sent yet. RequestRestart() arms the restart and the main loop
+// performs it about a second later.
 bool ReinitializeDevice(const uint32_t deviceInstance, const uint32_t reinitializedState,
                         const char* password, const uint32_t passwordLength,
                         uint32_t* errorCode) {
@@ -1321,6 +1297,11 @@ bool ReinitializeDevice(const uint32_t deviceInstance, const uint32_t reinitiali
     *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
     return false;
 }
+
+// -----------------------------------------------------------------------------
+// 5. The device clock: time synchronisation (DM-TS-B, DM-UTC-B)
+//    https://bacnetstack.com/documentation/platforms/time/
+// -----------------------------------------------------------------------------
 
 bool SetSystemTime(const uint32_t deviceInstance, const uint8_t year, const uint8_t month,
                    const uint8_t day, const uint8_t weekday, const uint8_t hour,
@@ -1361,8 +1342,16 @@ bool SetSystemTime(const uint32_t deviceInstance, const uint8_t year, const uint
     return true;
 }
 
-// AcknowledgeAlarm (AE-ACK-B) - accepts an ack for Copper's Access_Event
-// notification.
+// -----------------------------------------------------------------------------
+// 6. AcknowledgeAlarm: an operator acknowledges an alarm (AE-ACK-B)
+//    https://bacnetstack.com/documentation/using-the-stack/cov-alarms-trends/
+//
+// The stack checks an AcknowledgeAlarm against the alarm it sent and calls this
+// callback first; return false (with *errorCode) to refuse it. Copper is the only
+// object with alarms enabled. No access event is generated yet (stack #2044), so
+// there is nothing to acknowledge in practice; the callback is here for when
+// there is.
+// -----------------------------------------------------------------------------
 bool AcknowledgeAlarm(const uint32_t deviceInstance, const uint32_t /*acknowledgingProcessIdentifier*/,
                       const uint16_t eventObjectType, const uint32_t eventObjectInstance,
                       const uint16_t /*eventStateAcknowledged*/, const uint8_t /*eventTimeStampYear*/,
@@ -1393,7 +1382,10 @@ bool AcknowledgeAlarm(const uint32_t deviceInstance, const uint32_t /*acknowledg
 }
 
 // -----------------------------------------------------------------------------
-// DM-BR-B: File I/O (backup/restore payload) + the four backup/restore
+// 7. Backup and restore: File 1 holds the payload (DM-BR-B, beyond the B-ACC
+//    profile)
+//
+// File I/O (AtomicReadFile / AtomicWriteFile) plus the four backup/restore
 // lifecycle callbacks. File 1 (Ivory) is a small in-memory STREAM-access file.
 // -----------------------------------------------------------------------------
 bool ReadFile(const uint32_t deviceInstance, const uint32_t fileInstance, const uint32_t fileStart,
@@ -1468,6 +1460,9 @@ bool CompleteRestore(const uint32_t deviceInstance, const bool wasAborted) {
     return true;
 }
 
+// The local subnet's broadcast address on this device's UDP port, used for the
+// start-up Who-Is and the default Notification Class recipient: 4 IP octets,
+// then the UDP port, big-endian.
 static void LocalBroadcastConnString(uint8_t out[6]) {
     out[0] = (uint8_t)(g_ipAddress[0] | ~g_ipSubnetMask[0]);
     out[1] = (uint8_t)(g_ipAddress[1] | ~g_ipSubnetMask[1]);
@@ -1478,21 +1473,21 @@ static void LocalBroadcastConnString(uint8_t out[6]) {
 }
 
 // -----------------------------------------------------------------------------
-// 3. main()
+// 8. main(): load the stack, create the device and its objects, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
+    // Show printf output immediately, even when stdout is piped to a file.
     setvbuf(stdout, NULL, _IONBF, 0);
 
+    // --- Load the CAS BACnet Stack -------------------------------------------
+    // Required before any other BACnetStack_* call - see CASBACnetStackAdapter.h.
     if (!LoadBACnetFunctions()) {
         fprintf(stderr, "Error: failed to load the CAS BACnet Stack: %s\n", CASBACnetStackAdapter_LastError());
         return 1;
     }
 
-    // g_firmwareRevision (Device object property 44) - see its own doc
-    // comment above for why this is the STACK's version, not this example's
-    // own (that's Application_Software_Version/APP_VERSION instead). Must
-    // happen after LoadBACnetFunctions() (these getters ARE some of the
-    // functions it loads) and before the Device object is ever readable.
+    // Firmware_Revision is the stack's version (Application_Software_Version is
+    // APP_VERSION). Set it after LoadBACnetFunctions(), which loads these getters.
     {
         char buf[32];
         snprintf(buf, sizeof(buf), "%u.%u.%u.%u",
@@ -1501,6 +1496,8 @@ int main(int argc, char** argv) {
         g_firmwareRevision = buf;
     }
 
+    // --- Command line + version --------------------------------------------
+    // --help / --version print and exit, so handle them before we bind a socket.
     if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION)) {
         return 0;
     }
@@ -1508,16 +1505,23 @@ int main(int argc, char** argv) {
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
 
+    // --- Bind the BACnet/IP socket -----------------------------------------
     if (!CASExampleHelper::SetupUDP(port)) {
         return 1;
     }
+    // Capture the BACnet/IP addressing the Network Port object will report.
     g_bacnetIpUdpPort = port;
     if (!CASExampleHelper::GetLocalIPv4(g_ipAddress, g_ipSubnetMask)) {
         printf("FYI: could not read a local IPv4 address; Network Port IP_Address will report 0.0.0.0.\n");
     }
 
+    // --- Register callbacks -------------------------------------------------
+    // Tell the helper which Network Port object owns the socket it just bound.
     CASExampleHelper::SetNetworkPortInstance(NETWORK_PORT_INSTANCE);
+    // The transport + time callbacks are shared boilerplate.
     CASExampleHelper::RegisterCommonCallbacks();
+    // The property callbacks are specific to this example (sections 2 and 3).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
@@ -1543,13 +1547,16 @@ int main(int argc, char** argv) {
     BACnetStack_RegisterCallbackPrepareRestore(PrepareRestore);
     BACnetStack_RegisterCallbackCompleteRestore(CompleteRestore);
 
+    // --- Create the device --------------------------------------------------
     if (!BACnetStack_AddDevice(g_deviceInstance)) {
         printf("Error: Failed to add the Device %u.\n", g_deviceInstance);
         return 1;
     }
 
-    // Services this profile requires. Numbers verified against
-    // BACnetServicesSupported.h at the pin (see the runbook's §10 table).
+    // Services this example executes (BACnetServicesSupported, clause 21). The
+    // B-ACC profile requires the first eleven; the event notifications are what
+    // AE-AC-B would send; AtomicReadFile/AtomicWriteFile (DM-BR-B) and ReadRange
+    // (the Event Log) are beyond the profile.
     const struct { uint32_t service; const char* name; } services[] = {
         { SERVICE_READ_PROPERTY,                 "ReadProperty (DS-RP-B)" },
         { SERVICE_READ_PROPERTY_MULTIPLE,        "ReadPropertyMultiple (DS-RPM-B)" },
@@ -1583,7 +1590,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- Base sensor objects --------------------------------------------------
+    // --- Add the read-only sensor objects -----------------------------------
     if (!BACnetStack_AddObject(g_deviceInstance, OBJECT_TYPE_ANALOG_INPUT, ANALOG_INPUT_INSTANCE)) {
         printf("Error: Failed to add Analog Input %u (Bronze).\n", ANALOG_INPUT_INSTANCE); return 1;
     }
@@ -1594,7 +1601,10 @@ int main(int argc, char** argv) {
         printf("Error: Failed to add Multi-State Input %u (Hot Pink).\n", MULTI_STATE_INPUT_INSTANCE); return 1;
     }
 
-    // --- The access family ------------------------------------------------
+    // --- Add the access family and the other objects -----------------------
+    // https://bacnetstack.com/documentation/objects/
+    // Each access object is a generic BACnetStack_AddObject(); its values come
+    // from the callbacks in sections 2 and 3 (see the file header).
     if (!BACnetStack_AddObject(g_deviceInstance, OBJECT_TYPE_ACCESS_DOOR, 1)) {
         printf("Error: Failed to add Access Door 1 (Cobalt).\n"); return 1;
     }
@@ -1631,7 +1641,10 @@ int main(int argc, char** argv) {
         printf("Error: Failed to make Archive writable on File 1 (Ivory).\n"); return 1;
     }
 
-    // --- Network Port -----------------------------------------------------
+    // --- Add the Network Port object ----------------------------------------
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
+    // Every BACnet device must have a Network Port object describing the port it
+    // talks on. This one is the BACnet/IP application port.
     if (!BACnetStack_AddNetworkPortObject(g_deviceInstance, NETWORK_PORT_INSTANCE, NETWORK_PORT_NETWORK_TYPE_IPV4,
                                           NETWORK_PORT_PROTOCOL_LEVEL_BACNET_APPLICATION, 0,
                                           NETWORK_NUMBER_QUALITY_UNKNOWN, NETWORK_PORT_REFERENCE_PORT_NONE)) {
@@ -1681,7 +1694,7 @@ int main(int argc, char** argv) {
         printf("Error: Failed to make Access_Event/Authorization_Mode writable on Copper.\n"); return 1;
     }
 
-    // --- Coral / Cyan: Global_Identifier writable (both objects) ------------
+    // --- Coral / Cyan / Ebony: Global_Identifier writable -------------------
     if (!BACnetStack_SetPropertyWritable(g_deviceInstance, OBJECT_TYPE_ACCESS_CREDENTIAL, 1,
                                          PROPERTY_IDENTIFIER_GLOBAL_IDENTIFIER, true) ||
         !BACnetStack_SetPropertyWritable(g_deviceInstance, OBJECT_TYPE_ACCESS_RIGHTS, 1,
@@ -1691,10 +1704,10 @@ int main(int argc, char** argv) {
         printf("Error: Failed to make Global_Identifier writable on Coral/Cyan/Ebony.\n"); return 1;
     }
 
-    // --- AE-AC-B substitute: Notification Class 1 (Crimson) + the
-    //     ChangeOfState algorithm on Copper's Access_Event - see the file
-    //     header for why this is the honest substitute for the missing
-    //     access-specific intrinsic algorithm. -------------------------------
+    // --- Alarms: Notification Class 1 (Crimson), and alarms enabled on Copper --
+    // https://bacnetstack.com/documentation/using-the-stack/cov-alarms-trends/
+    // This is the routing an access event would use. No event algorithm can be
+    // armed on Copper yet (see below), so no notification is sent.
     if (!BACnetStack_AddNotificationClassObject(g_deviceInstance, NOTIFICATION_CLASS_INSTANCE,
                                                 NC_PRIORITY_TO_OFFNORMAL, NC_PRIORITY_TO_FAULT, NC_PRIORITY_TO_NORMAL,
                                                 true, false, true)) {
@@ -1728,16 +1741,11 @@ int main(int argc, char** argv) {
                                                         true, true, true, true, true)) {
         printf("Error: could not enable alarms on Copper.\n"); return 1;
     }
-    // VERIFIED ABSENT, NOT ASSUMED: BACnetStack_SetIntrinsicChangeOfStateAlgorithmUnsigned
-    // itself rejects objectType=accessPoint(33) outright - "intrinsic algorithm
-    // changeOfState is not supported by objectType=[33]" (BACnetDBDevice.cpp
-    // EnableIntrinsicChangeOfStateAlgorithmUnsigned, confirmed by running this
-    // exact call against the pin). So there is no generic-algorithm substitute
-    // for AE-AC-B either, on top of SetIntrinsicAccessEventAlgorithm itself being
-    // test-tool-only (see the file header). AE-AC-B's alarm GENERATION is left
-    // undone - Copper's Access_Event property is still fully read/writable
-    // (the file header's credential-read demo still works), but no intrinsic
-    // engine watches it and no event notification is produced. See TODO.md #1.
+    // No event algorithm is armed on Copper. The access-event algorithm is not on
+    // the customer API (stack #2044), and BACnetStack_SetIntrinsicChangeOfStateAlgorithmUnsigned
+    // refuses an Access Point ("intrinsic algorithm changeOfState is not supported
+    // by objectType=[33]"). Copper's Access_Event is still readable and writable,
+    // but nothing watches it and no event notification is produced. See TODO.md #1.
 
     // --- DS-COV-B: Bronze + Flax's Update_Time -------------------------------
     if (!BACnetStack_SetCOVSettings(g_deviceInstance, COV_MAX_ACTIVE_SUBSCRIPTIONS, COV_MAX_SUPPORTED_LIFETIME_SECONDS) ||
@@ -1784,32 +1792,50 @@ int main(int argc, char** argv) {
             printf("Error: Failed to add Saffron's weekday 08:00 transition.\n"); return 1;
         }
     }
-    // One exception: an inline calendar-date entry. Cream is a generic object
-    // with an empty Date_List; the stack's Calendar engine is on the customer
-    // API since issue #963 closed but is not used here yet (see TODO.md #3).
+    // Calendar 1 (Cream) is STACK-HELD: the stack keeps its Date_List and derives
+    // its Present_Value (TRUE on a listed date) from the Device's Local_Date. Its
+    // one entry is December 25 of every year (year 0 = any, weekday 255 = any).
+    if (!BACnetStack_AddCalendarObject(g_deviceInstance, CALENDAR_INSTANCE)) {
+        printf("Error: Failed to make Calendar 1 (Cream) stack-held.\n"); return 1;
+    }
+    if (!BACnetStack_AddCalendarDateEntry(g_deviceInstance, CALENDAR_INSTANCE,
+                                          0 /*any year*/, 12, 25, 255 /*any weekday*/)) {
+        printf("Error: Failed to add December 25 to Cream's Date_List.\n"); return 1;
+    }
+    // One exception: a REFERENCE to Cream, so Saffron keeps the door locked all day
+    // on every date in Cream's Date_List. Change the holidays by changing the
+    // Calendar, not the Schedule.
     uint32_t exceptionIndex = 0;
-    if (!BACnetStack_AddScheduleExceptionEventWithCalendarEntry(g_deviceInstance, SCHEDULE_INSTANCE,
-                                                                 0 /*periodType: calendar Date*/, 2026, 12, 25, 255,
-                                                                 0, 255, 255, 255, 1 /*eventPriority*/, &exceptionIndex)) {
-        printf("Error: Failed to add Saffron's 2026-12-25 exception event.\n"); return 1;
+    if (!BACnetStack_AddScheduleExceptionEventWithCalendarReference(g_deviceInstance, SCHEDULE_INSTANCE,
+                                                                     CALENDAR_INSTANCE, 1 /*eventPriority: highest*/,
+                                                                     &exceptionIndex)) {
+        printf("Error: Failed to add Saffron's exception event (Calendar 1 Cream).\n"); return 1;
     }
     if (!BACnetStack_AddScheduleExceptionTimeValue(g_deviceInstance, SCHEDULE_INSTANCE, exceptionIndex, 0, 0, 0, 0,
                                                    9 /*Enumerated*/, DOOR_VALUE_LOCK, 0.0f)) {
-        printf("Error: Failed to add Saffron's 2026-12-25 exception time-value.\n"); return 1;
+        printf("Error: Failed to add Saffron's exception time-value.\n"); return 1;
     }
 
-    // Seed Flax's Update_Time to "now" so its very first read is meaningful,
-    // matching B-ACCR's own start-up convention.
+    // Seed Flax's Update_Time so its very first read is a time, not midnight.
     g_cdiUpdateTimeSeconds = 8 * 3600; // 08:00:00 demo start
 
     CASExampleHelper::SendIAm(g_deviceInstance);
+    // A B-ACC must also be able to DISCOVER other devices (DM-DDB-A), so broadcast
+    // a Who-Is on start-up. A failure is not fatal: the device still answers.
     uint8_t broadcastConn[6];
     LocalBroadcastConnString(broadcastConn);
-    BACnetStack_SendWhoIs(broadcastConn, sizeof(broadcastConn), NETWORK_PORT_INSTANCE, true, 0, NULL, 0);
+    if (!BACnetStack_SendWhoIs(broadcastConn, sizeof(broadcastConn), NETWORK_PORT_INSTANCE,
+                               true /*broadcast*/, 0, NULL, 0)) {
+        printf("Warning: could not send the start-up Who-Is.\n");
+    }
 
     printf("FYI: Device %u (\"%s\") ready. Vendor ID %u. Press 'h' for help.\n",
            g_deviceInstance, DEVICE_NAME, VENDOR_IDENTIFIER);
 
+    // --- Run the stack ------------------------------------------------------
+    // BACnetStack_Tick() processes incoming messages and timers. Call it
+    // continuously, and poll the keyboard for interactive commands.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     bool running = true;
     while (running) {
         BACnetStack_Tick();
@@ -1850,9 +1876,8 @@ int main(int argc, char** argv) {
                 printf("Analog Input 1 (Bronze) = %.1f C\n", g_analogInput1Value);
                 break;
             case CASExampleHelper::KeyCommand::DemoAdvance:
-                // Claimed by B-AAC's Schedule demo - has no effect here; see the
-                // file header's note on why this example uses WriteProperty
-                // instead of claiming its own key.
+                // 's' - not used by this example. A WriteProperty to Copper's
+                // Access_Event stands in for a credential read instead.
                 break;
             case CASExampleHelper::KeyCommand::None:
             default:

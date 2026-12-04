@@ -10,6 +10,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- **Calendar 1 ("Cream") is held by the stack** (`BACnetStack_AddCalendarObject`)
+  with one `Date_List` entry, December 25 of every year, and Schedule 1
+  ("Saffron")'s exception refers to it, instead of a generic object with an
+  empty `Date_List` and an inline 2026-12-25 date (#9).
+- **README in the series order:** "What is the B-ACC profile?", the device,
+  the scenario (with scheduling, and communication control, restart, backup
+  and restore under it), what the example supports, and the rest. The Blocked
+  Example note says Chipkin has not yet added the missing parts to the public
+  API, instead of quoting an internal decision, and that the stack 6.1.2
+  access-control fixes are in its internal engine, which the example cannot
+  reach (#9). Verify is a list of steps with expected results (#9).
+- **BIBB table checked against the B-ACC profile** (#9): DM-BR-B and AE-EL-I-B
+  are marked beyond the profile, and the README's Build section says which
+  options the `STACK_OPTION_PROFILE_B_ACC` preset does not turn on.
+- **Links to the stack documentation on bacnetstack.com:** the profile and BIBB
+  pages, building the examples and presets, troubleshooting and debug logging,
+  the new-device checklist, object types, serving property values, the property
+  callbacks, the Network Port, the `BACnetStack_Tick()` lifecycle, alarms, the
+  device clock, DeviceCommunicationControl and ReinitializeDevice. The README's
+  "What is BACnet?" now points to the BACnet primer.
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp`:** the file header says in a few lines what the example models,
+  that each access object is `BACnetStack_AddObject()` plus callbacks, and that
+  no ACCESS_EVENT notification is generated. Sections are numbered 1 to 8 by
+  what they do (the old 1, 2, 2a, 2b, 3), `main()` has the series' step
+  markers, and the property callback section explains the `errorCode` argument
+  itself instead of pointing to another repository (#9).
+- **Plain words, no internal material:** history notes, the stack owner's
+  ruling, internal stack file and test-tool names, references to files the
+  reader does not have, private stack issue links and undefined terms ("Peer",
+  "Profile Function", "Stack Pin") are gone from the code and docs. Where the
+  code was copied from is in AGENTS.md. `docs/plan.md` (a stub) is removed.
+
+### Fixed
+
+- **SCHED-I-B was described as "Schedule/Calendar initiate"**; it is
+  Scheduling - Internal - B (#9).
+- **The Network Port's `APDU_Length` branch is removed**: the stack answers it
+  for a BACnet/IP port. The TUTORIAL no longer says a forgotten `Object_Name`
+  reads as "undefined"; it reads as "Object <type>,<instance>".
+- The start-up Who-Is's return value is checked, and the Device's Description
+  has a `static_assert` that keeps it within the stack's 255-octet limit.
 
 ## [1.1.1] - 2026-11-02
 

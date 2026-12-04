@@ -13,7 +13,8 @@ profile - seeded from B-LSC (Life Safety Controller) with the life-safety
 objects/callbacks removed entirely and the access family added in their
 place. Adds the access family (Access Door, Credential Data Input, Access
 Point, Access Zone, Access Credential, Access Rights), an Event Log, a
-Schedule/Calendar, a File object, and Backup/Restore. What B-ACC requires but
+Schedule and a stack-held Calendar, a File object, and Backup/Restore (the
+Event Log and Backup/Restore are beyond the B-ACC profile). What B-ACC requires but
 the stack's customer surface cannot yet do is documented in
 [TODO.md](TODO.md) - keep that file honest and current; every entry there is
 verified against the pinned stack source and/or the live wire, with a filed
@@ -127,7 +128,8 @@ after any change. Beyond them, verification is behavioural:
    send **Who-Is** and confirm **I-Am** from the device instance.
 3. **ReadProperty** every required property of every object and confirm the
    values; confirm `Protocol_Revision` is 30 and `Object_List` lists all
-   objects. Expect the five TODO.md #2 properties (stack #2150) to fail.
+   objects. Expect the five TODO.md #2 properties (stack #2150) to read as
+   empty lists.
 4. **Door command**: WriteProperty Cobalt's `Present_Value` to `unlock`(1) at a
    priority; confirm `Lock_Status`/`Door_Status` follow; relinquish and
    confirm it falls back to `Relinquish_Default`.
@@ -136,7 +138,8 @@ after any change. Beyond them, verification is behavioural:
    ReinitializeDevice(endBackup) SimpleACKs, state returns to `idle`. Repeat
    for startRestore/AtomicWriteFile/endRestore.
 6. **SCHED-I-B**: confirm Saffron's weekday 08:00 transition (or the
-   2026-12-25 exception) actually writes Cobalt at the configured priority.
+   December 25 exception, from Calendar 1 Cream's Date_List) actually writes
+   Cobalt at the configured priority.
 7. **DS-COV-B**: SubscribeCOV to Bronze's `Present_Value` or Flax's
    `Update_Time`; change it and confirm a COV notification arrives.
 8. **Device management**: ReinitializeDevice COLDSTART SimpleACKs, then the
@@ -147,7 +150,16 @@ after any change. Beyond them, verification is behavioural:
    the series root) and confirm no row comes out flagged with ⚠ that is not
    already one of TODO.md's documented gaps.
 
-Verification is manual (no in-repo test suite ships).
+## Where the code came from
+
+Copy-source bookkeeping, kept here rather than in the customer-facing files:
+`main.cpp` was seeded from B-LSC-CPP with the life-safety objects removed (B-LSC
+found that a Life Safety Point/Zone added with `BACnetStack_AddObject` cannot
+serve its properties, stack #2036, and B-ACC does not need them); the Access
+Door pattern is B-ACDC-CPP's, the Credential Data Input pattern B-ACCR-CPP's,
+the Schedule and stack-held Calendar pattern B-AAC-CPP's (as B-ALSC-CPP uses
+it); `tests/discovery_test.py` was copied from B-SS-CPP (`da3e96f`) and
+`tests/recipient_list_test.py` from B-AACC-CPP.
 
 ## Releasing
 
