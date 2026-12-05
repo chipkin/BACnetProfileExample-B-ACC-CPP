@@ -26,8 +26,8 @@ alone is six object types plus their Get/Set callback branches.
 strings in `GetPropertyCharString`).
 
 **Change the device identity before you ship** - vendor ID, vendor name, model
-name, description and the DeviceCommunicationControl/ReinitializeDevice
-password are all in the `CHANGE ALL OF THIS BEFORE YOU SHIP` block at the top
+name, description and the default DeviceCommunicationControl/ReinitializeDevice
+password (`--dcc-password` sets it at start-up) are all in the `CHANGE ALL OF THIS BEFORE YOU SHIP` block at the top
 of `main.cpp`, with a per-field note on each saying what to change it to. That
 block is the authoritative checklist; it is in the source rather than here so
 it cannot be skipped by someone who only reads the code. The full checklist for

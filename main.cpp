@@ -55,7 +55,7 @@
 // The device keeps the three read-only sensor objects and the Network Port,
 // and adds the access family:
 //
-//     Device 389009              "Chipkin Example B-ACC"     (instance configurable with --deviceID)
+//     Device 389009              "Chipkin Example B-ACC"     (instance --deviceID, name --deviceName)
 //     Analog Input  1             "Bronze"      (REAL, degrees Celsius; read-only)
 //     Binary Input  1             "Emerald"     (active / inactive; read-only)
 //     Multi-State Input 1         "Hot Pink"    (state 1..3; read-only)
@@ -97,7 +97,8 @@
 //
 // Interactive keys (handled by the shared helper): h = help, q = quit, up/down
 // = nudge Analog Input 1 by +/-1.1. A WriteProperty to Copper's Access_Event
-// stands in for a credential read. Command line: --port <n>, --deviceID <n>.
+// stands in for a credential read. Command line: --port <n>, --deviceID <n>,
+// --deviceName <text>, --dcc-password <string>, --xml.
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
@@ -152,16 +153,16 @@ static uint32_t g_deviceInstance = 389009;
 // Update VENDOR_NAME below to match.
 static const uint32_t VENDOR_IDENTIFIER = 389;
 
-// The Device object's Object_Name.
-//
-// THIS IS THE ONE THAT WILL BITE YOU. Object_Name must be unique across the
-// whole BACnet internetwork, and here it is a COMPILE-TIME constant. The device
-// instance is runtime-configurable via --deviceID, so it is easy to ship two
-// units, configure their instances correctly, and still have BOTH announce
-// Object_Name "Chipkin Example B-ACC" - a spec violation, and a hard BTL failure. In a real
-// product Object_Name must be per-unit configurable too: derive it from a serial
-// number, DIP switches, a config file, or add a --deviceName argument.
+// The Device object's Object_Name - the DEFAULT one. Object_Name must be unique
+// across the whole BACnet internetwork (cl. 12.1.1.4), so, like the instance, it
+// must be configurable per unit. This example takes it at start-up with
+// --deviceName <text>; DEVICE_NAME is only what a unit announces when nobody
+// configured it, and two such units would share a name, which the standard
+// forbids. In your product, configure the name per unit (a serial number, DIP
+// switches, a config file, or this argument) and change the default below to
+// something that says "not configured yet".
 static const char* DEVICE_NAME = "Chipkin Example B-ACC";
+static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
 // The Device object's Description. Change it to what YOUR device actually is;
 // this string describes this tutorial and the BIBBs it demonstrates.
@@ -183,12 +184,16 @@ static_assert(sizeof(DEVICE_DESCRIPTION) - 1 <= 255,
 static const char* VENDOR_NAME = "Chipkin Automation Systems";
 static const char* MODEL_NAME = "CAS BACnet Stack Example - B-ACC";
 
-// DeviceCommunicationControl / ReinitializeDevice password. "" = no password
-// required, which is fine for this tutorial but not for a shipped product:
-// anyone on the network can disable communication or trigger a restart /
-// backup / restore. Pick a real password (and store it somewhere better than a
-// compile-time string literal - a config file or secure storage) before you ship.
-static const char* DCC_PASSWORD = "";
+// DeviceCommunicationControl / ReinitializeDevice password. A management station
+// may include a password with either request; the device accepts the command only
+// if it matches. Empty = accept any request (no password required), which is fine
+// for this tutorial but not for a shipped product: anyone on the network can
+// disable communication or trigger a restart / backup / restore. The default is
+// empty; `--dcc-password <string>` sets it at start-up (main() below). It crosses
+// the wire in PLAINTEXT - a guard against accidents, not a security boundary. In
+// your product, set it from your own configuration.
+static const char* DEFAULT_DCC_PASSWORD = "";  // "" = no password required
+static const char* g_dccPassword = DEFAULT_DCC_PASSWORD;
 
 // Application_Software_Version (12) is just APP_VERSION - one source of
 // truth, so it can never drift from what --version/the startup banner
@@ -841,7 +846,7 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
     }
     if (propertyIdentifier == PROPERTY_IDENTIFIER_OBJECT_NAME) {
         if (objectType == OBJECT_TYPE_DEVICE && objectInstance == g_deviceInstance) {
-            return ReturnCharacterString(DEVICE_NAME, value, valueElementCount, maxElementCount, encodingType);
+            return ReturnCharacterString(g_deviceName, value, valueElementCount, maxElementCount, encodingType);
         }
         if (objectType == OBJECT_TYPE_ANALOG_INPUT && objectInstance == ANALOG_INPUT_INSTANCE) {
             return ReturnCharacterString("Bronze", value, valueElementCount, maxElementCount, encodingType);
@@ -1205,28 +1210,6 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 // password-failure.
 // -----------------------------------------------------------------------------
 
-// The password check both services share. A device with no configured password
-// (DCC_PASSWORD == "") accepts any request. The stack hands over the password
-// with its length; compare the length first, then the bytes - never strcmp a
-// BACnet CharacterString, which may legitimately contain a NUL. The byte loop
-// does not stop at the first wrong byte, but do not read it as a security
-// measure: the password crosses the wire in PLAINTEXT, so it is a guard against
-// accidents, not a security boundary. If you need real protection, use BACnet/SC.
-static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
-    const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
-    if (requiredLength == 0) {
-        return true; // no password required
-    }
-    if (password == NULL || passwordLength != requiredLength) {
-        return false;
-    }
-    unsigned diff = 0;
-    for (uint32_t i = 0; i < requiredLength; ++i) {
-        diff |= (unsigned)((unsigned char)password[i] ^ (unsigned char)DCC_PASSWORD[i]);
-    }
-    return diff == 0;
-}
-
 bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t enableDisable,
                                 const char* password, const uint8_t passwordLength,
                                 const bool useTimeDuration, const uint16_t timeDuration,
@@ -1235,7 +1218,8 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
         *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
         return false;
     }
-    if (!PasswordAccepted(password, passwordLength)) {
+    // The password crosses the wire in plaintext: a guard against accidents, not a security boundary.
+    if (!CASExampleHelper::PasswordMatches(password, passwordLength, g_dccPassword)) {
         printf("DeviceCommunicationControl: REJECTED (password failure)\n");
         *errorCode = ERROR_CODE_PASSWORD_FAILURE;
         return false;
@@ -1270,7 +1254,8 @@ bool ReinitializeDevice(const uint32_t deviceInstance, const uint32_t reinitiali
         *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
         return false;
     }
-    if (!PasswordAccepted(password, passwordLength)) {
+    // Same password as DeviceCommunicationControl; it crosses the wire in plaintext.
+    if (!CASExampleHelper::PasswordMatches(password, passwordLength, g_dccPassword)) {
         printf("ReinitializeDevice: REJECTED (password failure)\n");
         *errorCode = ERROR_CODE_PASSWORD_FAILURE;
         return false;
@@ -1498,12 +1483,24 @@ int main(int argc, char** argv) {
 
     // --- Command line + version --------------------------------------------
     // --help / --version print and exit, so handle them before we bind a socket.
-    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION)) {
+    // The help lists exactly the options this example reads: --dcc-password (a
+    // B-ACC executes DeviceCommunicationControl and ReinitializeDevice),
+    // --deviceName and --xml (below).
+    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION,
+                                                   true,    // --dcc-password
+                                                   true)) { // --deviceName
         return 0;
     }
     const uint16_t port = CASExampleHelper::ParsePortArg(argc, argv, 47808);
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
+    g_deviceName = CASExampleHelper::ParseDeviceNameArg(argc, argv, DEVICE_NAME);
+    g_dccPassword = CASExampleHelper::ParseDccPasswordArg(argc, argv, DEFAULT_DCC_PASSWORD);
+    CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
+    if (g_dccPassword[0] != '\0') {
+        // Say THAT a password is set, never what it is.
+        printf("FYI: DeviceCommunicationControl and ReinitializeDevice require a password (--dcc-password).\n");
+    }
 
     // --- Bind the BACnet/IP socket -----------------------------------------
     if (!CASExampleHelper::SetupUDP(port)) {
@@ -1830,7 +1827,7 @@ int main(int argc, char** argv) {
     }
 
     printf("FYI: Device %u (\"%s\") ready. Vendor ID %u. Press 'h' for help.\n",
-           g_deviceInstance, DEVICE_NAME, VENDOR_IDENTIFIER);
+           g_deviceInstance, g_deviceName, VENDOR_IDENTIFIER);
 
     // --- Run the stack ------------------------------------------------------
     // BACnetStack_Tick() processes incoming messages and timers. Call it

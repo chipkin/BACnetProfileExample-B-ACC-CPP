@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`--dcc-password <string>`** sets the DeviceCommunicationControl and
+  ReinitializeDevice password at start-up (default: none, any request is
+  accepted); a start-up line says when one is required, never what it is.
+- **`--deviceName <text>`** sets the Device's `Object_Name` at start-up, so
+  each unit can have the unique name BACnet requires (cl. 12.1.1.4).
+- **`--xml`** prints every received and sent BACnet message as XML.
+
 ### Changed
 
+- The password check uses `CASExampleHelper::PasswordMatches()` instead of the
+  example's own `PasswordAccepted()` and the `DCC_PASSWORD` constant.
+- `--help` lists `--deviceName`, `--dcc-password` and `--xml`; README, AGENTS.md,
+  PICS and `docs/objects.json` name them, and the README names `common/` 3.7.0.
+- `tests/discovery_test.py` describes the three Network Port checks instead of
+  citing tracker numbers.
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
 - **Calendar 1 ("Cream") is held by the stack** (`BACnetStack_AddCalendarObject`)
   with one `Date_List` entry, December 25 of every year, and Schedule 1

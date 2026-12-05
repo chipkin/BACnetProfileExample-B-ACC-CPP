@@ -66,8 +66,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBACC [--port 47808] [--deviceID 389009]   # Linux/macOS
-.\build\Release\BACnetExampleBACC.exe [--port 47808] [--deviceID 389009]   # Windows
+./build/BACnetExampleBACC [--port 47808] [--deviceID 389009] [--deviceName "Chipkin Example B-ACC"] [--dcc-password <string>] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBACC.exe [--port 47808] [--deviceID 389009] [--deviceName "Chipkin Example B-ACC"] [--dcc-password <string>] [--xml]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
@@ -104,7 +104,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 - Cobalt (Access Door) is **commandable**: store the 16-slot `Priority_Array`
   + `Relinquish_Default` in the app; let the stack resolve `Present_Value`.
 - DeviceCommunicationControl (DM-DCC-B): the stack runs the enable/disable
-  state machine; the callback just validates `DCC_PASSWORD` and logs.
+  state machine; the callback just checks the password (`CASExampleHelper::PasswordMatches`
+  against `--dcc-password`; ReinitializeDevice shares it) and logs.
 - ReinitializeDevice (DM-RD-B **and** DM-BR-B): never restart inside the
   callback - record a deadline for COLDSTART/WARMSTART
   (`CASExampleHelper::RequestRestart`); for the five backup/restore states
