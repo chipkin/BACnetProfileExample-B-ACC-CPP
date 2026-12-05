@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`--dcc-password <string>`** sets the DeviceCommunicationControl and
   ReinitializeDevice password at start-up (default: none, any request is
   accepted); a start-up line says when one is required, never what it is.
+- **`tests/dcc_test.py`**, a Wire Test for `--dcc-password`: a wrong or missing
+  password is refused on DeviceCommunicationControl and ReinitializeDevice
+  (SECURITY / PASSWORD_FAILURE), plain DISABLE is refused, and with
+  DISABLE_INITIATION the device still answers reads and Who-Is.
 - **`--deviceName <text>`** sets the Device's `Object_Name` at start-up, so
   each unit can have the unique name BACnet requires (cl. 12.1.1.4).
 - **`--xml`** prints every received and sent BACnet message as XML.

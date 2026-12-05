@@ -403,6 +403,7 @@ python tests\run_wire_tests.py --exe build\Release\BACnetExampleBACC.exe   # Win
 |---|---|
 | `discovery_test.py` | Every listed property of every object reads as a value; SubscribeCOV accepts an 8-hour lifetime and refuses a longer one; a door pulse is relinquished after `Door_Pulse_Time` |
 | `recipient_list_test.py` | Notification Class 1's `Recipient_List` is writable and reads back what was written |
+| `dcc_test.py` | `--dcc-password` guards DeviceCommunicationControl and ReinitializeDevice: a wrong or missing password is refused, the right one accepted; DISABLE_INITIATION keeps the device answering |
 
 It ends with `ALL WIRE TESTS PASSED` (exit 0). CI runs it on Linux after the
 smoke test. [tests/README.md](tests/README.md) says what each check proves. It
