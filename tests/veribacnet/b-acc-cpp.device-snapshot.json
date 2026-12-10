@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-06T06:07:36.341Z",
+  "capturedAt": "2026-12-10T01:23:30.696Z",
   "derivedBibbs": [
     "AE-ACK-B",
     "AE-INFO-B",
@@ -26,7 +26,7 @@
   },
   "identity": {
     "applicationSoftwareVersion": "1.1.1",
-    "firmwareRevision": "6.1.2.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-ACC",
     "objectName": "Chipkin Example B-ACC",
     "protocolRevision": 30,
@@ -388,7 +388,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.1.2.0"
+            "value": "6.3.0.0"
           }
         },
         "lastRestoreTime": {
@@ -422,9 +422,9 @@
           "value": {
             "tag": "date",
             "value": {
-              "day": 5,
+              "day": 9,
               "month": 12,
-              "weekday": 6,
+              "weekday": 3,
               "year": 2026
             }
           }
@@ -434,10 +434,10 @@
           "value": {
             "tag": "time",
             "value": {
-              "hour": 23,
+              "hour": 18,
               "hundredths": 0,
-              "minute": 7,
-              "second": 36
+              "minute": 23,
+              "second": 31
             }
           }
         },
@@ -1319,9 +1319,9 @@
         "presentValue": {
           "status": "ok",
           "value": {
-            "name": "Unknown Enumeration Value (0)",
+            "name": "Unknown Enumeration Value (1)",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "priorityForWriting": {
@@ -1688,9 +1688,9 @@
         "lockStatus": {
           "status": "ok",
           "value": {
-            "name": "locked",
+            "name": "unlocked",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "objectIdentifier": {
@@ -1728,9 +1728,9 @@
         "presentValue": {
           "status": "ok",
           "value": {
-            "name": "lock",
+            "name": "unlock",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "priorityArray": {
@@ -1772,9 +1772,9 @@
                 "tag": "null"
               },
               {
-                "name": "Unknown Enumeration Value (0)",
+                "name": "Unknown Enumeration Value (1)",
                 "tag": "enumerated",
-                "value": 0
+                "value": 1
               },
               {
                 "tag": "null"
@@ -1810,9 +1810,9 @@
         "securedStatus": {
           "status": "ok",
           "value": {
-            "name": "secured",
+            "name": "unsecured",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "statusFlags": {

@@ -28,7 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PICS and `docs/objects.json` name them, and the README names `common/` 3.7.0.
 - `tests/discovery_test.py` describes the three Network Port checks instead of
   citing tracker numbers.
-- Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
 - **Calendar 1 ("Cream") is held by the stack** (`BACnetStack_AddCalendarObject`)
   with one `Date_List` entry, December 25 of every year, and Schedule 1
   ("Saffron")'s exception refers to it, instead of a generic object with an
