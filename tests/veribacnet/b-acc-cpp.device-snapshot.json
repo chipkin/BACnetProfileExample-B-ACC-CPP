@@ -1,9 +1,8 @@
 {
-  "capturedAt": "2026-10-26T14:01:21.143Z",
+  "capturedAt": "2026-12-10T01:23:30.696Z",
   "derivedBibbs": [
     "AE-ACK-B",
     "AE-INFO-B",
-    "DM-BR-B (partial)",
     "DM-DCC-B",
     "DM-DDB-B",
     "DM-DOB-B",
@@ -13,20 +12,21 @@
     "DS-COV-B",
     "DS-RP-B",
     "DS-RPM-B",
-    "DS-RR-B",
     "DS-WP-B",
     "DS-WPM-B"
   ],
   "errors": [],
   "iam": {
+    "address": "127.0.0.1",
     "deviceInstance": 389009,
     "maxApdu": 1476,
+    "port": 47845,
     "segmentation": "both",
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "1.1.1",
-    "firmwareRevision": "6.0.23.0",
+    "applicationSoftwareVersion": "1.2.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-ACC",
     "objectName": "Chipkin Example B-ACC",
     "protocolRevision": 30,
@@ -237,7 +237,19 @@
           "status": "ok",
           "value": {
             "tag": "constructed",
-            "value": []
+            "value": [
+              {
+                "date": {
+                  "tag": "date",
+                  "value": {
+                    "day": 25,
+                    "month": 12,
+                    "weekday": 255,
+                    "year": 2155
+                  }
+                }
+              }
+            ]
           }
         },
         "objectIdentifier": {
@@ -309,7 +321,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "1.1.1"
+            "value": "1.2.0"
           }
         },
         "backupAndRestoreState": {
@@ -376,7 +388,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.0.23.0"
+            "value": "6.3.0.0"
           }
         },
         "lastRestoreTime": {
@@ -410,9 +422,9 @@
           "value": {
             "tag": "date",
             "value": {
-              "day": 26,
-              "month": 10,
-              "weekday": 1,
+              "day": 9,
+              "month": 12,
+              "weekday": 3,
               "year": 2026
             }
           }
@@ -422,10 +434,10 @@
           "value": {
             "tag": "time",
             "value": {
-              "hour": 7,
+              "hour": 18,
               "hundredths": 0,
-              "minute": 1,
-              "second": 23
+              "minute": 23,
+              "second": 31
             }
           }
         },
@@ -1103,7 +1115,66 @@
         },
         "recipientList": {
           "status": "ok",
-          "value": "host-specific (not recorded)"
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "fromTime": {
+                  "tag": "time",
+                  "value": {
+                    "hour": 0,
+                    "hundredths": 0,
+                    "minute": 0,
+                    "second": 0
+                  }
+                },
+                "issueConfirmedNotifications": {
+                  "tag": "boolean",
+                  "value": false
+                },
+                "processIdentifier": {
+                  "tag": "unsignedInt",
+                  "value": 1
+                },
+                "recipient": {
+                  "tag": "address",
+                  "value": {
+                    "macAddress": [],
+                    "networkNumber": 0
+                  }
+                },
+                "toTime": {
+                  "tag": "time",
+                  "value": {
+                    "hour": 23,
+                    "hundredths": 99,
+                    "minute": 59,
+                    "second": 59
+                  }
+                },
+                "transitions": {
+                  "tag": "bitString",
+                  "value": [
+                    true,
+                    true,
+                    true
+                  ]
+                },
+                "validDays": {
+                  "tag": "bitString",
+                  "value": [
+                    true,
+                    true,
+                    true,
+                    true,
+                    true,
+                    true,
+                    true
+                  ]
+                }
+              }
+            ]
+          }
         }
       },
       "propertyList": [
@@ -1155,19 +1226,33 @@
                   "value": 1
                 },
                 "period": {
-                  "calendarEntry": {
+                  "calendarReference": {
+                    "tag": "objectIdentifier",
                     "value": {
-                      "day": 25,
-                      "kind": "date",
-                      "month": 12,
-                      "weekday": 255,
-                      "year": 2026
+                      "instance": 1,
+                      "type": "calendar"
                     }
                   }
                 },
                 "timeValues": {
                   "tag": "constructed",
-                  "value": []
+                  "value": [
+                    {
+                      "time": {
+                        "tag": "time",
+                        "value": {
+                          "hour": 0,
+                          "hundredths": 0,
+                          "minute": 0,
+                          "second": 0
+                        }
+                      },
+                      "value": {
+                        "tag": "enumerated",
+                        "value": 0
+                      }
+                    }
+                  ]
                 }
               }
             ]
@@ -1234,9 +1319,9 @@
         "presentValue": {
           "status": "ok",
           "value": {
-            "name": "Unknown Enumeration Value (0)",
+            "name": "Unknown Enumeration Value (1)",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "priorityForWriting": {
@@ -1603,9 +1688,9 @@
         "lockStatus": {
           "status": "ok",
           "value": {
-            "name": "locked",
+            "name": "unlocked",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "objectIdentifier": {
@@ -1643,9 +1728,9 @@
         "presentValue": {
           "status": "ok",
           "value": {
-            "name": "lock",
+            "name": "unlock",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "priorityArray": {
@@ -1687,9 +1772,9 @@
                 "tag": "null"
               },
               {
-                "name": "Unknown Enumeration Value (0)",
+                "name": "Unknown Enumeration Value (1)",
                 "tag": "enumerated",
-                "value": 0
+                "value": 1
               },
               {
                 "tag": "null"
@@ -1725,9 +1810,9 @@
         "securedStatus": {
           "status": "ok",
           "value": {
-            "name": "secured",
+            "name": "unsecured",
             "tag": "enumerated",
-            "value": 0
+            "value": 1
           }
         },
         "statusFlags": {
@@ -1793,24 +1878,18 @@
           }
         },
         "assignedAccessRights": {
-          "detail": {
-            "errorClass": "property",
-            "errorCode": "unknownProperty",
-            "kind": "error",
-            "path": "rpm"
-          },
-          "reason": "property/unknownProperty",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "authenticationFactors": {
-          "detail": {
-            "errorClass": "property",
-            "errorCode": "unknownProperty",
-            "kind": "error",
-            "path": "rpm"
-          },
-          "reason": "property/unknownProperty",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "credentialDisable": {
           "status": "ok",
@@ -1934,14 +2013,11 @@
       },
       "properties": {
         "accessDoors": {
-          "detail": {
-            "errorClass": "property",
-            "errorCode": "unknownProperty",
-            "kind": "error",
-            "path": "rpm"
-          },
-          "reason": "property/unknownProperty",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "accessEvent": {
           "status": "ok",
@@ -2302,14 +2378,11 @@
           }
         },
         "negativeAccessRules": {
-          "detail": {
-            "errorClass": "property",
-            "errorCode": "unknownProperty",
-            "kind": "error",
-            "path": "rpm"
-          },
-          "reason": "property/unknownProperty",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "objectIdentifier": {
           "status": "ok",
@@ -2337,14 +2410,11 @@
           }
         },
         "positiveAccessRules": {
-          "detail": {
-            "errorClass": "property",
-            "errorCode": "unknownProperty",
-            "kind": "error",
-            "path": "rpm"
-          },
-          "reason": "property/unknownProperty",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "reliability": {
           "status": "ok",
@@ -2587,13 +2657,17 @@
           }
         },
         "supportedFormats": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for credentialDataInput:1 supportedFormats has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"AuthenticationFactorFormat\":{\"FormatType\":{\"_text\":\"simpleNumber32\",\"_context\":\"0\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"4\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for credentialDataInput:1 supportedFormats has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"AuthenticationFactorFormat\":{\"FormatType\":{\"_text\":\"simpleNumber32\",\"_context\":\"0\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"4\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "name": "simpleNumber32",
+                "tag": "enumerated",
+                "value": 4
+              }
+            ]
+          }
         },
         "updateTime": {
           "status": "ok",
@@ -2643,6 +2717,27 @@
           "value": {
             "tag": "unsignedInt",
             "value": 47845
+          }
+        },
+        "bbmdAcceptFdRegistrations": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "bbmdBroadcastDistributionTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
+        "bbmdForeignDeviceTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
           }
         },
         "changesPending": {
@@ -2857,6 +2952,9 @@
         "bacnetIpMode",
         "ipSubnetMask",
         "bacnetIpUdpPort",
+        "bbmdAcceptFdRegistrations",
+        "bbmdBroadcastDistributionTable",
+        "bbmdForeignDeviceTable",
         "changesPending",
         "command",
         "fdBbmdAddress",
@@ -2877,7 +2975,7 @@
   "servicesSupported": [
     "acknowledgeAlarm",
     "confirmedEventNotification",
-    "subscribeCOV",
+    "subscribeCov",
     "atomicReadFile",
     "atomicWriteFile",
     "readProperty",

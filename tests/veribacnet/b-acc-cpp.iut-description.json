@@ -110,8 +110,8 @@
   "discovered": {
     "capturedAt": "2026-10-26T14:01:21.143Z",
     "readDeviceProperties": {
-      "applicationSoftwareVersion": "1.1.1",
-      "firmwareRevision": "6.0.23.0",
+      "applicationSoftwareVersion": "1.2.0",
+      "firmwareRevision": "6.3.0.0",
       "modelName": "CAS BACnet Stack Example - B-ACC",
       "objectName": "Chipkin Example B-ACC",
       "protocolRevision": 30,
@@ -129,9 +129,9 @@
     ]
   },
   "identity": {
-    "applicationSoftwareVersion": "1.1.1",
+    "applicationSoftwareVersion": "1.2.0",
     "deviceInstance": 389009,
-    "firmwareRevision": "6.0.23.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-ACC",
     "objectName": "Chipkin Example B-ACC",
     "protocolRevision": 30,

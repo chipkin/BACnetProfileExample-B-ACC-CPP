@@ -7,6 +7,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
+### Added
+
+- **`--dcc-password <string>`** sets the DeviceCommunicationControl and
+  ReinitializeDevice password at start-up (default: none, any request is
+  accepted); a start-up line says when one is required, never what it is.
+- **`tests/dcc_test.py`**, a Wire Test for `--dcc-password`: a wrong or missing
+  password is refused on DeviceCommunicationControl and ReinitializeDevice
+  (SECURITY / PASSWORD_FAILURE), plain DISABLE is refused, and with
+  DISABLE_INITIATION the device still answers reads and Who-Is.
+- **`--deviceName <text>`** sets the Device's `Object_Name` at start-up, so
+  each unit can have the unique name BACnet requires (cl. 12.1.1.4).
+- **`--xml`** prints every received and sent BACnet message as XML.
+
+### Changed
+
+- The password check uses `CASExampleHelper::PasswordMatches()` instead of the
+  example's own `PasswordAccepted()` and the `DCC_PASSWORD` constant.
+- `--help` lists `--deviceName`, `--dcc-password` and `--xml`; README, AGENTS.md,
+  PICS and `docs/objects.json` name them, and the README names `common/` 3.7.0.
+- `tests/discovery_test.py` describes the three Network Port checks instead of
+  citing tracker numbers.
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
+- **Calendar 1 ("Cream") is held by the stack** (`BACnetStack_AddCalendarObject`)
+  with one `Date_List` entry, December 25 of every year, and Schedule 1
+  ("Saffron")'s exception refers to it, instead of a generic object with an
+  empty `Date_List` and an inline 2026-12-25 date (#9).
+- **README in the series order:** "What is the B-ACC profile?", the device,
+  the scenario (with scheduling, and communication control, restart, backup
+  and restore under it), what the example supports, and the rest. The Blocked
+  Example note says Chipkin has not yet added the missing parts to the public
+  API, instead of quoting an internal decision, and that the stack 6.1.2
+  access-control fixes are in its internal engine, which the example cannot
+  reach (#9). Verify is a list of steps with expected results (#9).
+- **BIBB table checked against the B-ACC profile** (#9): DM-BR-B and AE-EL-I-B
+  are marked beyond the profile, and the README's Build section says which
+  options the `STACK_OPTION_PROFILE_B_ACC` preset does not turn on.
+- **Links to the stack documentation on bacnetstack.com:** the profile and BIBB
+  pages, building the examples and presets, troubleshooting and debug logging,
+  the new-device checklist, object types, serving property values, the property
+  callbacks, the Network Port, the `BACnetStack_Tick()` lifecycle, alarms, the
+  device clock, DeviceCommunicationControl and ReinitializeDevice. The README's
+  "What is BACnet?" now points to the BACnet primer.
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp`:** the file header says in a few lines what the example models,
+  that each access object is `BACnetStack_AddObject()` plus callbacks, and that
+  no ACCESS_EVENT notification is generated. Sections are numbered 1 to 8 by
+  what they do (the old 1, 2, 2a, 2b, 3), `main()` has the series' step
+  markers, and the property callback section explains the `errorCode` argument
+  itself instead of pointing to another repository (#9).
+- **Plain words, no internal material:** history notes, the stack owner's
+  ruling, internal stack file and test-tool names, references to files the
+  reader does not have, private stack issue links and undefined terms ("Peer",
+  "Profile Function", "Stack Pin") are gone from the code and docs. Where the
+  code was copied from is in AGENTS.md. `docs/plan.md` (a stub) is removed.
+- `wiretest/` (the series' shared test harness) updated from 0.6.0 to 0.7.0. It
+  only adds helpers; the Wire Tests are unchanged.
+- Each service is enabled with its own `BACnetStack_SetServiceEnabled` call and
+  error message, as in the series template (B-SS-CPP), instead of a table and a
+  loop.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step is named "Wire Tests": it
+  runs every script in `tests/`, not only discovery.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
+
+### Fixed
+
+- **SCHED-I-B was described as "Schedule/Calendar initiate"**; it is
+  Scheduling - Internal - B (#9).
+- **The Network Port's `APDU_Length` branch is removed**: the stack answers it
+  for a BACnet/IP port. The TUTORIAL no longer says a forgotten `Object_Name`
+  reads as "undefined"; it reads as "Object <type>,<instance>".
+- The start-up Who-Is's return value is checked, and the Device's Description
+  has a `static_assert` that keeps it within the stack's 255-octet limit.
+- **A time sync now moves the clock the stack reads.** `SetSystemTime` sets
+  common/'s device clock (`CASExampleHelper::SetClockOffsetSeconds`), which
+  common/ hands the stack as its system time, and Local_Date / Local_Time are
+  served from it (`GetDeviceTime()`). The example kept an offset of its own that
+  only Local_Date / Local_Time used, so after a sync the stack's own time stamps
+  and COV subscription lifetimes stayed on the host clock. (Schedules and
+  Calendars already followed the sync: they read Local_Date / Local_Time.)
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4).
+- The VeriBACnet EPICS no longer gives Calendar 1's Date_List as empty: it holds
+  December 25, added at start-up. It is "?" (checked by datatype), as in the
+  other examples' EPICS.
+
 ## [1.1.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).

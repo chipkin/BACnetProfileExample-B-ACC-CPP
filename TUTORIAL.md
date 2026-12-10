@@ -1,15 +1,13 @@
 # Tutorial - extending and reviewing the B-ACC example
 
-[README.md](README.md) says what this example *is*, and which BIBB it cannot
-actually deliver. This document is the *how*: how to extend it into your own
-access controller, who serves which property, how to review the result for
+[README.md](README.md) says what this example *is*, and which BIBBs it cannot
+deliver. This document is the *how*: how to extend it into your own access
+controller, who serves which property, how to review the result for
 conformance, and what goes wrong when you get it subtly right.
 
-Read this once before you start changing `main.cpp`. This profile has the
-same "silent failure" trap every example in this series has, plus a genuinely
-new one of its own - a stack defect that looks exactly like a bug in *your*
-code the first time you see it. Both are covered in
-[Troubleshooting](#troubleshooting).
+Read this once before you start changing `main.cpp`. The most expensive
+mistake in this example is silent, and the section it lives in is
+[Add a second Access Door](#add-a-second-access-door).
 
 - [Extending the example](#extending-the-example)
 - [What each object type needs you to serve](#what-each-object-type-needs-you-to-serve)
@@ -21,18 +19,25 @@ code the first time you see it. Both are covered in
 
 The example is intentionally small so it's easy to change, but this profile
 has more moving parts than the series' simpler examples - the access family
-alone is nine object types plus their Get/Set callback branches.
+alone is six object types plus their Get/Set callback branches.
 
 **Change a sensor's value or name** - edit the constants / callbacks in
 `main.cpp` (e.g. the initial value of `g_analogInput1Value`, or the colour
 strings in `GetPropertyCharString`).
 
 **Change the device identity before you ship** - vendor ID, vendor name, model
-name, description and the DeviceCommunicationControl/ReinitializeDevice
-password are all in the `CHANGE ALL OF THIS BEFORE YOU SHIP` block at the top
+name, description and the default DeviceCommunicationControl/ReinitializeDevice
+password (`--dcc-password` sets it at start-up) are all in the `CHANGE ALL OF THIS BEFORE YOU SHIP` block at the top
 of `main.cpp`, with a per-field note on each saying what to change it to. That
 block is the authoritative checklist; it is in the source rather than here so
-it cannot be skipped by someone who only reads the code.
+it cannot be skipped by someone who only reads the code. The full checklist for
+a new device is on bacnetstack.com:
+[New-device checklist](https://bacnetstack.com/documentation/getting-started/new-device-checklist/).
+
+**Change the holidays** - Saffron's exception refers to Calendar 1 "Cream",
+which the stack holds. Add dates with `BACnetStack_AddCalendarDateEntry` (or
+`AddCalendarDateRangeEntry`, `AddCalendarWeekNDayEntry`) in `main()`; the
+Schedule does not change.
 
 ### Add a second Access Door
 
@@ -43,14 +48,13 @@ to miss and the one BTL will fail you for.
 > callbacks in this file match on **both** object type *and* instance
 > (`objectInstance == 1`), so a new instance falls through every one of them.
 > The stack errors only for the few properties it refuses to invent -
-> `Present_Value` on a non-commandable object, `Relinquish_Default`,
-> `File_Size`/`File_Type` with no default, `Local_Date`, `Local_Time`. For
-> everything else it **silently substitutes a default**: `Object_Name` reads
-> back as `"undefined"`, an enumerated property reads back as its datatype's
-> zero value, and a `Boolean` reads back `false`. The object's `Property_List`
-> still advertises the property, so a half-added object looks **healthy**, not
-> broken - exactly the failure mode the series warns about everywhere else,
-> and it applies here with more properties to forget.
+> `Present_Value`, `Number_Of_States`, `Relinquish_Default`, `Local_Date` and
+> `Local_Time`, plus a File's `File_Size` and `File_Type`. For everything else
+> it **silently substitutes a default**: `Object_Name` reads back as
+> `"Object <type>,<instance>"`, an enumerated property reads back as its
+> datatype's zero value, and a `Boolean` reads back `false`. The object's
+> `Property_List` still advertises the property, so a half-added object looks
+> **healthy**, not broken, and this profile has more properties to forget.
 >
 > Cobalt (Access Door 1) is additionally **commandable**: its `Present_Value`
 > is resolved by the stack from the 16-slot `Priority_Array` this file
@@ -85,30 +89,37 @@ if (!BACnetStack_AddObject(g_deviceInstance, OBJECT_TYPE_ACCESS_DOOR, 2)) {
 
 Then re-run the README's Verify steps **against Access Door 2**, not just
 Cobalt - read every required property and **diff it against Cobalt**. Any
-property that comes back `"undefined"`, a zero enumeration, or a value that
-doesn't move when you WriteProperty it is a step you missed.
+property that comes back `"Object <type>,<instance>"`, a zero enumeration, or a
+value that doesn't move when you WriteProperty it is a step you missed.
 
 ## What each object type needs you to serve
 
 The application must serve every REQUIRED property the stack does not
-generate. This differs per type - this is the checklist for the objects this
-example adds beyond the series' B-SS baseline (Analog/Binary/Multi-State
-Input, Network Port are unchanged from B-SS - see its TUTORIAL if you need
-those):
+generate. This differs per type - this is the checklist for the objects in
+this example (Analog, Binary and Multi-State Input are the same as in every
+example of the series):
 
 | Object type | You must serve | Plus |
 |---|---|---|
 | Access Door | `Object_Name`, `Reliability`, `Out_Of_Service`, `Relinquish_Default`, `Door_Pulse_Time`, `Door_Extended_Pulse_Time`, `Door_Open_Too_Long_Time` | `Present_Value`/`Priority_Array` are stack-resolved once commandable; `Door_Status`/`Lock_Status`/`Secured_Status` optional, enabled here |
 | Credential Data Input | `Present_Value` (AuthenticationFactor, via `GetPropertyOctetString`), `Object_Name`, `Supported_Formats`, `Update_Time`, `Reliability`, `Out_Of_Service` | Update_Time (not Present_Value) is the COV-subscribable property |
-| Access Point | `Object_Name`, `Reliability`, `Out_Of_Service`, `Authentication_Status`, `Active_Authentication_Policy`, `Number_Of_Authentication_Policies`, `Authorization_Mode`, `Access_Event`, `Access_Event_Tag` | `Access_Doors`/`Access_Event_Credential` cannot be served - see TODO.md #2 (stack #2150) |
+| Access Point | `Object_Name`, `Reliability`, `Out_Of_Service`, `Authentication_Status`, `Active_Authentication_Policy`, `Number_Of_Authentication_Policies`, `Authorization_Mode`, `Access_Event`, `Access_Event_Tag` | `Access_Doors` reads as an empty list and cannot be filled - see TODO.md #2 (stack #2150); `Access_Event_Credential` reads as the "no credential" reference |
 | Access Zone | `Object_Name`, `Occupancy_State`, `Reliability`, `Out_Of_Service`, `Global_Identifier` | `Entry_Points`/`Exit_Points` read as an empty list and cannot be filled (stack #2150) |
-| Access Credential | `Object_Name`, `Global_Identifier`, `Reliability`, `Credential_Status`, `Reason_For_Disable`, `Credential_Disable` | `Authentication_Factors`/`Assigned_Access_Rights` cannot be served - see TODO.md #2 (stack #2150) |
-| Access Rights | `Object_Name`, `Global_Identifier`, `Reliability`, `Enable` | `Negative_Access_Rules`/`Positive_Access_Rules` cannot be served - see TODO.md #2 (stack #2150) |
+| Access Credential | `Object_Name`, `Global_Identifier`, `Reliability`, `Credential_Status`, `Reason_For_Disable`, `Credential_Disable` | `Authentication_Factors`/`Assigned_Access_Rights` read as an empty list and cannot be filled - see TODO.md #2 (stack #2150) |
+| Access Rights | `Object_Name`, `Global_Identifier`, `Reliability`, `Enable` | `Negative_Access_Rules`/`Positive_Access_Rules` read as an empty list and cannot be filled - see TODO.md #2 (stack #2150) |
 | Event Log | `Object_Name` | Everything else is stack-generated or a stack-held default once `BACnetStack_AddEventLogObject` runs. `Log_Buffer` answers ReadProperty with read-access-denied: it is ReadRange-only (cl. 12.27.13) |
-| Schedule | `Object_Name`, `Reliability`, `Out_Of_Service` | Present_Value/Weekly_Schedule/Schedule_Default/etc. are genuinely populated by `BACnetStack_AddScheduleObject`/`AddScheduleWeeklyTimeValue`/`SetScheduleDefault` at start-up, not a `GetProperty*` callback |
-| Calendar | `Object_Name`, `Present_Value` | `Date_List` is empty: Cream is a generic object, not the stack's Calendar engine - see TODO.md #3 |
-| File | `Object_Name`, `File_Type`, `File_Size`, `Modification_Date`, `Archive`, `Read_Only` | None of these five have a stack default - forgetting any one is a hard failure, not a silent one |
-| Notification Class | `Object_Name` | `Priority`/`Ack_Required`/`Recipient_List` are genuinely populated by `BACnetStack_AddNotificationClassObject`/`AddRecipientToNotificationClass` at start-up |
+| Schedule | `Object_Name`, `Reliability`, `Out_Of_Service` | Present_Value/Weekly_Schedule/Schedule_Default/etc. are populated by `BACnetStack_AddScheduleObject`/`AddScheduleWeeklyTimeValue`/`SetScheduleDefault` at start-up, not a `GetProperty*` callback |
+| Calendar | `Object_Name` | Stack-held once `BACnetStack_AddCalendarObject` runs: the stack serves `Date_List` (filled with `AddCalendarDateEntry`) and works out `Present_Value` from it and the Device's `Local_Date` |
+| File | `Object_Name`, `File_Type`, `File_Size`, `Modification_Date`, `Archive`, `Read_Only` | None of these have a stack default - forgetting any one is a hard failure, not a silent one |
+| Notification Class | `Object_Name` | `Priority`/`Ack_Required`/`Recipient_List` are populated by `BACnetStack_AddNotificationClassObject`/`AddRecipientToNotificationClass` at start-up |
+| Network Port | `Object_Name`, `Out_Of_Service`, `IP_Address` and `IP_Subnet_Mask` (Octet String, 4 octets), `BACnet_IP_UDP_Port` | `BACnet_IP_Mode`, `IP_Default_Gateway`, `Reference_Port`; `Network_Type`, `Protocol_Level` and `Changes_Pending` come from the stack. Required on every device |
+
+The Network Port is the object people most often get wrong: the stack cannot know
+the host's IP address, so the port reports only the addressing your callbacks
+serve, and the stack builds the port's `MAC_Address` from `IP_Address` and
+`BACnet_IP_UDP_Port`. See
+[Network Port](https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/)
+on bacnetstack.com.
 
 ## Who serves what: a representative object
 
@@ -146,7 +157,7 @@ rather than against "it looked fine in the explorer":
    and compare the value against the PICS. `tests/run_wire_tests.py` reads them
    all and fails on any that does not return a value, apart from the
    `[KNOWN GAP]`s in TODO.md #2 (README "Wire Tests") - keep it passing, then
-   check the values yourself. `"undefined"`, a zero enumeration,
+   check the values yourself. `"Object <type>,<instance>"`, a zero enumeration,
    and a stuck `false`/`0` are the shapes a missed callback takes.
 3. Diff a new object of a type against the existing one of that type. Anything
    that differs and shouldn't is a callback that matched on instance.
@@ -154,28 +165,27 @@ rather than against "it looked fine in the explorer":
    priority; confirm `Lock_Status`/`Door_Status` follow; relinquish and
    confirm it falls back to `Relinquish_Default`.
 5. **DM-BR-B**: `ReinitializeDevice(startBackup)` SimpleACKs;
-   `Backup_And_Restore_State` reads `performing-abackup`;
+   `Backup_And_Restore_State` reads `performing-a-backup`;
    `ReinitializeDevice(endBackup)` SimpleACKs, state returns to `idle`. Repeat
-   for startRestore/AtomicWriteFile/endRestore (not re-verified end to end at
-   this pin - see TODO.md #4).
-6. **SCHED-I-B**: confirm Saffron's weekday 08:00 transition (or the
-   2026-12-25 exception) actually writes Cobalt at the configured priority
-   (12).
+   for startRestore/AtomicWriteFile/endRestore (not re-run end to end with
+   this stack version - see TODO.md #3).
+6. **SCHED-I-B**: confirm Saffron's weekday 08:00 transition (or the December
+   25 exception from Calendar 1 "Cream") actually writes Cobalt at the
+   configured priority (12).
 7. **DS-COV-B**: SubscribeCOV to Bronze's `Present_Value` or Flax's
    `Update_Time`; change it and confirm a COV notification arrives.
 8. Confirm what this example does **not** deliver stays disclosed: a
    WriteProperty to Copper's `Access_Event` is accepted and reads back, and no
    ACCESS_EVENT-typed notification ever appears, because no intrinsic
-   algorithm is armed (TODO.md #1). Do not "fix" this quietly by re-enabling an
-   algorithm setter without re-reading TODO.md #1 first - both setters were
-   confirmed absent/rejected against the stack, not skipped out of caution.
+   algorithm is armed (TODO.md #1). The access-event algorithm is not on the
+   public API, and the stack refuses the generic change-of-state algorithm on
+   an Access Point; re-read TODO.md #1 before arming either.
 
 ### Keeping the PICS honest
 
 `docs/PICS.md` is partly generated. `docs/objects.json` describes each object
 and who serves which property; the series tool regenerates the object tables
-from it plus the stack's own `docs/property-profile-reference.md` at the
-pinned commit:
+from it:
 
 ```bash
 python tools/gen-objects-properties.py BACnetProfileExample-B-ACC-CPP            # rewrite
@@ -198,11 +208,10 @@ issue). Anything required, not in `app` and not in `accepted`, comes out as a
 
 | Symptom | Cause / fix |
 |---------|-------------|
-| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug**, for the same two reasons as every example in this series (the device hearing its own broadcast I-Am, and a one-time BACnet/SC UUID notice) - see below for the *additional* one specific to this profile. |
-| The `Error:` wall never stops - it keeps printing `Failed to set the date` / `Failed to set the time` continuously | Your stack is older than 6.0.23. That was stack defect [cas-bacnet-stack#2045](https://github.com/chipkin/cas-bacnet-stack/issues/2045), triggered by `BACnetStack_AddEventLogObject`; it is fixed at this example's Stack Pin. |
-| No ACCESS_EVENT notification ever appears, no matter what you write to `Access_Event` | **By design of the substitute, not a bug in this file** (TODO.md #1, [cas-bacnet-stack#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044)). The dedicated access-event intrinsic algorithm is test-tool-only, and the generic `SetIntrinsicChangeOfStateAlgorithmUnsigned` substitute rejects `objectType=accessPoint`. No intrinsic engine is armed on Copper, so nothing generates a notification. |
-| `ReadProperty` of `Access_Credential,1.Authentication_Factors` (or `Assigned_Access_Rights`, `Positive_Access_Rules`, `Negative_Access_Rules`, `Access_Doors`) answers Error unknown-property, or `Access_Event_Credential` answers `Abort(other)` | **Expected — TODO.md #2**, [cas-bacnet-stack#2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150). These are `BACnetARRAY`s of a complex constructed type (or a BACnetDeviceObjectReference) with no typed Get callback on the customer surface. |
-| `AtomicReadFile` against Ivory aborts during an active backup session | Seen at stack 6.0.21; not re-tested at this pin (TODO.md #4). |
+| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected for the benign sources every example in this series shares** - the device hears its own broadcast I-Am, and a one-time BACnet/SC UUID notice. A **continuous** `Failed to set the date/time` flood means your stack is older than 6.0.23: the Event Log object triggered it there (stack #2045, fixed). More: [Troubleshooting](https://bacnetstack.com/documentation/getting-started/troubleshooting/) and [debug logging](https://bacnetstack.com/documentation/using-the-stack/debug-logging/) on bacnetstack.com. |
+| No ACCESS_EVENT notification ever appears, no matter what you write to `Access_Event` | **Expected - see TODO.md #1** (stack #2044). The access-event algorithm is not on the public API, and the stack refuses the generic change-of-state algorithm on an Access Point, so nothing generates a notification. |
+| `Authentication_Factors`, `Assigned_Access_Rights`, `Positive_Access_Rules`, `Negative_Access_Rules` or `Access_Doors` always reads as an empty list | **Expected - a stack gap, not a bug in this example.** These are `BACnetARRAY`s of a complex constructed type (or a BACnetDeviceObjectReference) with no public typed Get callback. See TODO.md #2 (stack #2150). |
+| `AtomicReadFile` against Ivory aborts during an active backup session | Seen at stack 6.0.21; not re-tested with this stack version (TODO.md #3). |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | `CASBACnetStackDLL.h: No such file or directory` | Same - submodules not checked out. |
 | Windows: *"No CMAKE_CXX_COMPILER could be found"* | Install Visual Studio with the "Desktop development with C++" workload, then re-run from a fresh terminal. |
